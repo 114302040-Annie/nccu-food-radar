@@ -5,7 +5,7 @@ from pathlib import Path
 import random
 import time
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
 # Plotly 用來畫統計圖表；還沒安裝的話，其他功能照常可以用
 try:
@@ -47,6 +47,9 @@ WEIGHTS = {"P": 0.30, "C": 0.25, "D": 0.20, "R": 0.15}
 # 個人化加減分（數字越大，你的評分和收藏影響越大）
 RATING_BONUS = 10     # 評過的店：以 3 星為基準，每多 1 星加 10 分、每少 1 星扣 10 分
 FAV_BONUS = 10        # 收藏過的店加幾分
+
+# 台灣時區（UTC+8）：雲端主機用的是世界標準時間，所以要自己換成台灣時間
+TAIPEI_TZ = timezone(timedelta(hours=8))
 
 # 星期幾（公休日欄位用的寫法），順序跟 Python 一樣：0 是星期一
 WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
@@ -111,6 +114,11 @@ def load_data(path, modified_time):
 
 
 # ===== 第三之二段：營業時間的函式 =====
+def taipei_now():
+    # 不管程式在哪台電腦上跑，都回傳「台灣現在的時間」
+    return datetime.now(TAIPEI_TZ).replace(tzinfo=None)
+
+
 def parse_hours(text):
     # 把 "11:00-14:00/17:00-19:00" 變成 [(660, 840), (1020, 1140)]
     # 數字是「從半夜 0 點開始算的第幾分鐘」，例如 11:00 = 11 × 60 = 660
@@ -308,7 +316,7 @@ def init_db():
 
 
 def now_text():
-    return datetime.now().strftime("%Y-%m-%d %H:%M")
+    return taipei_now().strftime("%Y-%m-%d %H:%M")
 
 
 def add_favorite(user, restaurant):
@@ -414,7 +422,7 @@ with st.sidebar:
     hours_ready = df["營業時間"].notna().any()
     need_open = st.checkbox("🕒 只看有營業的店", disabled=not hours_ready,
                             help=None if hours_ready else "營業時間資料補齊後開放")
-    now = datetime.now()
+    now = taipei_now()
     go_day = now.weekday()
     go_minute = now.hour * 60 + now.minute
     if need_open:
@@ -1070,7 +1078,7 @@ with tab_all:
     dates = pd.to_datetime(df["更新日期"], errors="coerce")
     if dates.notna().any():
         last_update = dates.max()
-        days_old = (datetime.now() - last_update).days
+        days_old = (taipei_now() - last_update).days
         st.caption(f"📅 資料最後更新：{last_update.strftime('%Y-%m-%d')}（{days_old} 天前）")
         if days_old > 180:
             st.warning("資料已經超過半年沒有更新，價格和營業時間可能有變動，建議重新查核。")
